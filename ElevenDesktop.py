@@ -171,9 +171,13 @@ def main():
     empty = ctk.CTkLabel(acc_list, text="👥\nChưa có tài khoản\nThêm có tài khoản để bắt đầu sử dụng", text_color=DIM, justify="center")
     empty.grid(row=1, column=0, columnspan=3, padx=10, pady=18)
     def refresh_tree():
-        for w in acc_list.grid_slaves(row=1): w.destroy()
+        for w in acc_list.winfo_children(): w.destroy()
+        ctk.CTkLabel(acc_list, text="#", width=30).grid(row=0, column=0, padx=8, pady=6)
+        ctk.CTkLabel(acc_list, text="Tên").grid(row=0, column=1, padx=8, pady=6, sticky="w")
+        ctk.CTkLabel(acc_list, text="Credit còn lại").grid(row=0, column=2, padx=8, pady=6)
         if not state["accounts"]:
-            empty.grid(row=1, column=0, columnspan=3, padx=10, pady=18); return
+            ctk.CTkLabel(acc_list, text="👥\nChưa có tài khoản\nThêm có tài khoản để bắt đầu sử dụng", text_color=DIM, justify="center").grid(row=1, column=0, columnspan=3, padx=10, pady=18)
+            return
         for i, a in enumerate(state["accounts"], 1):
             ctk.CTkLabel(acc_list, text=str(i), width=30).grid(row=i, column=0, padx=8, pady=4)
             ctk.CTkLabel(acc_list, text=a.get("label") or f"Acc {i}").grid(row=i, column=1, padx=8, pady=4, sticky="w")
@@ -184,6 +188,8 @@ def main():
             if not key: return
             voice = simpledialog.askstring("Thêm tài khoản", "Voice ID:", parent=root) or ""
         state["accounts"].append({"label": f"Acc {len(state['accounts'])+1}", "key": key.strip(), "voice": (voice or "").strip(), "remaining": "—"})
+        try: key_entry.delete(0, "end")
+        except Exception: pass
         refresh_tree(); say(f"Đã thêm {state['accounts'][-1]['label']}.")
     def import_keys():
         p = filedialog.askopenfilename(filetypes=[("Text", "*.txt")])
@@ -250,7 +256,7 @@ def main():
         def work():
             try:
                 for a in state["accounts"]: fetch_remaining(a)
-                refresh_tree()
+                root.after(0, refresh_tree)
                 plan = plan_cues(state["cues"], state["accounts"], int(reserve_var.get() or 0), model_var.get())
                 lines = ["KẾ HOẠCH (ngắt theo từng câu, không ngắt giữa câu):"]
                 for ai, a in enumerate(state["accounts"]):
@@ -272,6 +278,7 @@ def main():
     def do_run():
         if not state["cues"] or not state["accounts"]: return messagebox.showwarning("Thiếu", "Cần SRT + ít nhất 1 tài khoản.")
         for a in state["accounts"]: a["voice"] = a.get("voice") or voice_entry.get().strip()
+        if any(not a["voice"] for a in state["accounts"]): return messagebox.showwarning("Thiếu Voice ID", "Mỗi tài khoản cần 1 Voice ID (hoặc nhập Voice ID của Acc 1).")
         state["stop"] = False
         def work():
             ai = 0
