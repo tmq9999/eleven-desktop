@@ -128,166 +128,50 @@ def merge(parts_dir, cues, out_path):
 
 # ---------- GUI ----------
 def main():
-    import tkinter as tk
-    from tkinter import ttk, filedialog, messagebox, scrolledtext
+    import customtkinter as ctk
+    from tkinter import filedialog, messagebox, simpledialog
 
-    BG, PANEL, ACCENT, FG, DIM = "#0f141b", "#171e28", "#4ade80", "#e6edf3", "#8b98a9"
-    root = tk.Tk(); root.title("Eleven Desktop"); root.geometry("960x680"); root.minsize(820, 560)
-    root.configure(bg=BG)
-    style = ttk.Style(root); style.theme_use("clam")
-    style.configure("TFrame", background=BG); style.configure("Panel.TFrame", background=PANEL)
-    style.configure("TLabel", background=BG, foreground=FG, font=("Segoe UI", 10))
-    style.configure("Dim.TLabel", background=BG, foreground=DIM, font=("Segoe UI", 9))
-    style.configure("Panel.TLabel", background=PANEL, foreground=FG, font=("Segoe UI", 10))
-    style.configure("Title.TLabel", background=BG, foreground=FG, font=("Segoe UI", 18, "bold"))
-    style.configure("Accent.TButton", background=ACCENT, foreground="#0b120d", font=("Segoe UI", 10, "bold"), borderwidth=0, padding=(14, 8))
-    style.map("Accent.TButton", background=[("active", "#6ee7a0"), ("disabled", "#2a3a30")])
-    style.configure("TButton", background="#232d3b", foreground=FG, borderwidth=0, padding=(10, 7))
-    style.configure("TEntry", fieldbackground="#232d3b", foreground=FG, borderwidth=0, padding=7)
-    style.configure("TCombobox", fieldbackground="#232d3b", foreground=FG, borderwidth=0, padding=6)
-    style.configure("Horizontal.TProgressbar", background=ACCENT, troughcolor="#232d3b", borderwidth=0)
-
+    ctk.set_appearance_mode("dark"); ctk.set_default_color_theme("blue")
+    BG, SIDEBAR, CARD, ACCENT, GREEN, FG, DIM = "#0d1220", "#141a33", "#1a2138", "#7c3aed", "#4ade80", "#e6edf3", "#8b98a9"
+    root = ctk.CTk(); root.title("Eleven Desktop"); root.geometry("1060x720"); root.minsize(900, 600)
+    root.configure(fg_color=BG)
     state = {"cues": [], "srt": "", "accounts": [], "stop": False}
 
-    top = ttk.Frame(root); top.pack(fill="x", padx=22, pady=(18, 6))
-    ttk.Label(top, text="Eleven Desktop", style="Title.TLabel").pack(side="left")
-    ttk.Label(top, text="SRT → MP3  •  đa tài khoản  •  resume", style="Dim.TLabel").pack(side="left", padx=12, pady=(6, 0))
+    # Sidebar
+    side = ctk.CTkFrame(root, width=210, corner_radius=0, fg_color=SIDEBAR); side.pack(side="left", fill="y")
+    side.pack_propagate(False)
+    ctk.CTkLabel(side, text="🎙", font=ctk.CTkFont(size=30), fg_color=ACCENT, corner_radius=12, width=52, height=52).pack(padx=18, pady=(18, 14))
+    nav = {}
+    for label, icon in [("Trang chủ", "🏠"), ("Tài khoản", "👤"), ("Xử lý âm thanh", "🎵"), ("Cài đặt", "⚙")]:
+        b = ctk.CTkButton(side, text=f"{icon}  {label}", anchor="w", height=40, corner_radius=10,
+                          fg_color=ACCENT if label == "Trang chủ" else "transparent", hover_color="#232b4d",
+                          text_color="white", font=ctk.CTkFont(size=13, weight="bold"))
+        b.pack(fill="x", padx=14, pady=4); nav[label] = b
+        b.configure(command=lambda l=label: [n.configure(fg_color=ACCENT if n is nav[l] else "transparent") for n in nav.values()])
+    ctk.CTkLabel(side, text="Eleven Desktop\nv2.0.0", text_color=DIM, font=ctk.CTkFont(size=11), anchor="w").pack(side="bottom", padx=18, pady=16)
 
-    body = ttk.Frame(root); body.pack(fill="both", expand=True, padx=22, pady=8)
+    main_f = ctk.CTkFrame(root, corner_radius=0, fg_color=BG); main_f.pack(side="left", fill="both", expand=True, padx=22, pady=18)
+    ctk.CTkLabel(main_f, text="Eleven Desktop", font=ctk.CTkFont(size=26, weight="bold")).pack(anchor="w")
+    ctk.CTkLabel(main_f, text="SRT → MP3   •   Quản lý tài khoản   •   Lập kế hoạch   •   Ghép audio", text_color=DIM).pack(anchor="w", pady=(2, 14))
 
-    left = ttk.Frame(body, style="Panel.TFrame", width=330); left.pack(side="left", fill="y", padx=(0, 14))
+    cols = ctk.CTkFrame(main_f, corner_radius=0, fg_color=BG); cols.pack(fill="both", expand=True)
+    left = ctk.CTkFrame(cols, corner_radius=16, fg_color=CARD, width=360); left.pack(side="left", fill="y", padx=(0, 14))
     left.pack_propagate(False)
-    ttk.Label(left, text="TÀI KHOẢN", style="Panel.TLabel", font=("Segoe UI", 10, "bold")).pack(anchor="w", padx=16, pady=(14, 8))
-    cols = ("#", "Tên", "Credit còn lại")
-    tree = ttk.Treeview(left, columns=cols, show="headings", height=8, selectmode="browse")
-    for c, w in zip(cols, (34, 150, 110)):
-        tree.heading(c, text=c); tree.column(c, width=w, anchor="center")
-    tree.pack(fill="x", padx=16)
-    row = ttk.Frame(left, style="Panel.TFrame"); row.pack(fill="x", padx=16, pady=10)
-    ttk.Entry(row, width=14).pack(side="left", fill="x", expand=True)
-    ttk.Button(row, text="＋ Thêm").pack(side="left", padx=(8, 0))
-    ttk.Button(left, text="Import keys.txt  (1 dòng 1 key)").pack(fill="x", padx=16)
-    ttk.Label(left, text="Mỗi tài khoản cần 1 API key + 1 Voice ID riêng.\nDạng nâng cao: key|VoiceID", style="Panel.TLabel", foreground=DIM, font=("Segoe UI", 9)).pack(anchor="w", padx=16, pady=(8, 0))
-    ttk.Label(left, text="Voice ID của Acc 1:", style="Panel.TLabel").pack(anchor="w", padx=16, pady=(14, 4))
-    voice_var = tk.StringVar(); ttk.Entry(left, textvariable=voice_var).pack(fill="x", padx=16)
-
-    right = ttk.Frame(body); right.pack(side="left", fill="both", expand=True)
-    f1 = ttk.Frame(right, style="Panel.TFrame"); f1.pack(fill="x", pady=(0, 12))
-    ttk.Label(f1, text="FILE & CÀI ĐẶT", style="Panel.TLabel", font=("Segoe UI", 10, "bold")).pack(anchor="w", padx=16, pady=(12, 8))
-    r1 = ttk.Frame(f1, style="Panel.TFrame"); r1.pack(fill="x", padx=16, pady=4)
-    ttk.Label(r1, text="SRT:", style="Panel.TLabel").pack(side="left")
-    srt_var = tk.StringVar(value="Chưa chọn file"); ttk.Label(r1, textvariable=srt_var, style="Panel.TLabel").pack(side="left", padx=8)
-    ttk.Button(r1, text="Chọn file…").pack(side="right")
-    r2 = ttk.Frame(f1, style="Panel.TFrame"); r2.pack(fill="x", padx=16, pady=(4, 12))
-    ttk.Label(r2, text="Model:", style="Panel.TLabel").pack(side="left")
-    model_var = tk.StringVar(value="eleven_multilingual_v2")
-    ttk.Combobox(r2, textvariable=model_var, state="readonly", width=30,
-                 values=["eleven_multilingual_v2", "eleven_turbo_v2_5"]).pack(side="left", padx=8)
-    ttk.Label(r2, text="Giữ an toàn:", style="Panel.TLabel").pack(side="left", padx=(12, 0))
-    reserve_var = tk.StringVar(value="200"); ttk.Entry(r2, textvariable=reserve_var, width=6).pack(side="left", padx=6)
-    ttk.Label(r2, text="credit", style="Panel.TLabel").pack(side="left")
-    auto_var = tk.BooleanVar(value=True)
-    ttk.Checkbutton(r2, text="Tự ghép 1 MP3 khi xong", variable=auto_var).pack(side="right")
-
-    plan_box = scrolledtext.ScrolledText(right, height=5, bg=PANEL, fg=FG, insertbackground=FG,
-                                         relief="flat", font=("Consolas", 10), padx=12, pady=10)
-    plan_box.pack(fill="x", pady=(0, 12)); plan_box.insert("1.0", "Chưa có kế hoạch. Chọn SRT rồi bấm “Lập kế hoạch phân chia”.")
-    btns = ttk.Frame(right); btns.pack(fill="x")
-    ttk.Button(btns, text="Lập kế hoạch phân chia", style="Accent.TButton").pack(side="left", padx=(0, 8))
-    ttk.Button(btns, text="▶  Tạo âm thanh", style="Accent.TButton").pack(side="left", padx=(0, 8))
-    ttk.Button(btns, text="Ghép MP3 từ parts", style="Accent.TButton").pack(side="left", padx=(0, 8))
-    ttk.Button(btns, text="Dừng").pack(side="left")
-    ttk.Label(btns, text="Nghe thử câu đầu", style="Dim.TLabel").pack(side="right")
-    ttk.Progressbar(right, mode="determinate").pack(fill="x", pady=(12, 6))
-    log = scrolledtext.ScrolledText(right, height=8, bg=PANEL, fg=FG, relief="flat", font=("Consolas", 9), padx=12, pady=10)
-    log.pack(fill="both", expand=True, pady=(6, 0))
-
-    def say(t):
-        root.after(0, lambda: (log.insert("end", t + "\n"), log.see("end")))
+    ctk.CTkLabel(left, text="👥  TÀI KHOẢN", font=ctk.CTrFont(size=13, weight="bold") if False else ctk.CTkFont(size=13, weight="bold")).pack(anchor="w", padx=18, pady=(16, 10))
+    acc_list = ctk.CTkFrame(left, corner_radius=10, fg_color="#121830"); acc_list.pack(fill="x", padx=18)
+    ctk.CTkLabel(acc_list, text="#", width=30).grid(row=0, column=0, padx=8, pady=6)
+    ctk.CTkLabel(acc_list, text="Tên").grid(row=0, column=1, padx=8, pady=6, sticky="w")
+    ctk.CTkLabel(acc_list, text="Credit còn lại").grid(row=0, column=2, padx=8, pady=6)
+    empty = ctk.CTkLabel(acc_list, text="👥\nChưa có tài khoản\nThêm có tài khoản để bắt đầu sử dụng", text_color=DIM, justify="center")
+    empty.grid(row=1, column=0, columnspan=3, padx=10, pady=18)
     def refresh_tree():
-        for i in tree.get_children(): tree.delete(i)
+        for w in acc_list.grid_slaves(row=1): w.destroy()
+        if not state["accounts"]:
+            empty.grid(row=1, column=0, columnspan=3, padx=10, pady=18); return
         for i, a in enumerate(state["accounts"], 1):
-            tree.insert("", "end", values=(i, a.get("label") or f"Acc {i}", a.get("remaining", "—")))
-    def parts_dir():
-        return BASE / "parts"
-    def save_part(i, cue, blob, a):
-        d = parts_dir(); d.mkdir(exist_ok=True)
-        (d / f"{i+1:03d}.mp3").write_bytes(blob)
-        (d / f"{i+1:03d}.json").write_text(json.dumps(
-            {"a": cue["a"], "z": cue["z"], "text": cue["text"], "voice": a["voice"],
-             "model": model_var.get(), "hash": cue_hash(cue, a["voice"], model_var.get())}), encoding="utf-8")
-    def cached(i, cue, a):
-        d = parts_dir(); mp, js = d / f"{i+1:03d}.mp3", d / f"{i+1:03d}.json"
-        if mp.exists() and js.exists():
-            try: return json.loads(js.read_text(encoding="utf-8"))["hash"] == cue_hash(cue, a["voice"], model_var.get())
-            except Exception: return False
-        return False
-
-    # --- actions (wired below in GUI section) ---
-    def do_plan():
-        if not state["cues"]: return messagebox.showwarning("Thiếu file", "Chọn file SRT trước.")
-        if not state["accounts"]: return messagebox.showwarning("Thiếu tài khoản", "Thêm hoặc import key trước.")
-        def work():
-            try:
-                for a in state["accounts"]: fetch_remaining(a)
-                refresh_tree()
-                plan = plan_cues(state["cues"], state["accounts"], int(reserve_var.get() or 0), model_var.get())
-                lines = ["KẾ HOẠCH (ngắt theo từng câu, không ngắt giữa câu):"]
-                for ai, a in enumerate(state["accounts"]):
-                    part = [p for p in plan if p["ai"] == ai]
-                    lines.append(f"• {a.get('label') or f'Acc {ai+1}'}: câu {part[0]['i']+1 if part else '—'}→{part[-1]['i']+1 if part else '—'} ({len(part)} câu) • {sum(p['cost'] for p in part):,} credit"
-                                 + ("  ⚠ VƯỢT NGÂN SÁCH!" if any(p['over'] for p in part) else ""))
-                root.after(0, lambda: (plan_box.delete("1.0", "end"), plan_box.insert("1.0", "\n".join(lines))))
-                say("Đã lập kế hoạch.")
-            except Exception as e: say("Lỗi plan: " + str(e))
-        threading.Thread(target=work, daemon=True).start()
-
-    def do_run():
-        if not state["cues"] or not state["accounts"]: return messagebox.showwarning("Thiếu", "Cần SRT + ít nhất 1 tài khoản.")
-        state["stop"] = False
-        def work():
-            ai = 0
-            try:
-                for i, cue in enumerate(state["cues"]):
-                    if state["stop"]: return say("Đã dừng. Parts đã xong vẫn giữ.")
-                    if ai < len(state["accounts"]) and cached(i, cue, state["accounts"][ai]):
-                        say(f"Câu {i+1}/{len(state['cues'])} — đã có trong parts, bỏ qua API."); continue
-                    while True:
-                        if ai >= len(state["accounts"]): raise RuntimeError(f"Hết tài khoản. Đã lưu {i} câu, chạy lại để tiếp tục.")
-                        try:
-                            blob = synth(state["accounts"][ai], cue, model_var.get())
-                            save_part(i, cue, blob, state["accounts"][ai]); break
-                        except RuntimeError as e:
-                            if "402" in str(e) or "429" in str(e): ai += 1; say(f"Câu {i+1} hết quota, chuyển acc {ai+1}.")
-                            else: raise
-                    root.after(0, lambda v=(i + 1) / len(state["cues"]) * 100: prog.configure(value=v))
-                    say(f"Câu {i+1}/{len(state['cues'])} xong (acc {ai+1}).")
-                say(f"Xong {len(state['cues'])} câu.")
-                if auto_var.get(): do_merge()
-            except Exception as e: say("Lỗi: " + str(e))
-        threading.Thread(target=work, daemon=True).start()
-
-    def do_merge():
-        if not state["cues"]: return messagebox.showwarning("Thiếu file", "Chọn file SRT trước.")
-        def work():
-            try:
-                out = BASE / (Path(state["srt"]).stem + ".mp3")
-                merge(parts_dir(), state["cues"], out)
-                say(f"Đã ghép: {out}")
-                if sys.platform == "win32": os.startfile(out)
-            except Exception as e: say("Lỗi ghép: " + str(e))
-        threading.Thread(target=work, daemon=True).start()
-
-    prog = right.winfo_children()[-2]  # progressbar (created above)
-    # wire buttons by order
-    for b in btns.winfo_children():
-        if isinstance(b, ttk.Button):
-            if "Lập kế hoạch" in b.cget("text"): b.configure(command=do_plan)
-            elif "Tạo âm thanh" in b.cget("text"): b.configure(command=do_run)
-            elif "Ghép MPX" in b.cget("text") or "Ghép MP3" in b.cget("text"): b.configure(command=do_merge)
-            elif b.cget("text") == "Dừng": b.configure(command=lambda: state.__setitem__("stop", True))
-    # --- left wiring ---
-    from tkinter import simpledialog
+            ctk.CTkLabel(acc_list, text=str(i), width=30).grid(row=i, column=0, padx=8, pady=4)
+            ctk.CTkLabel(acc_list, text=a.get("label") or f"Acc {i}").grid(row=i, column=1, padx=8, pady=4, sticky="w")
+            ctk.CTkLabel(acc_list, text=str(a.get("remaining", "—"))).grid(row=i, column=2, padx=8, pady=4)
     def add_account(key=None, voice=None):
         if key is None:
             key = simpledialog.askstring("Thêm tài khoản", "API key:", parent=root)
@@ -302,29 +186,111 @@ def main():
         if not ks: return messagebox.showwarning("Trống", "File TXT không có key nào.")
         state["accounts"] = [{**k, "label": f"Acc {i+1}", "remaining": "—"} for i, k in enumerate(ks)]
         refresh_tree(); say(f"Đã import {len(ks)} key từ {Path(p).name}.")
-    for w in left.winfo_children():
-        if isinstance(w, ttk.Button) and "Import" in w.cget("text"): w.configure(command=import_keys)
-    for w in row.winfo_children():
-        if isinstance(w, ttk.Button): w.configure(command=add_account)
-    # chọn SRT
-    for w in r1.winfo_children():
-        if isinstance(w, ttk.Button):
-            def pick():
-                p = filedialog.askopenfilename(filetypes=[("SRT", "*.srt")])
-                if not p: return
-                try:
-                    state["cues"] = parse_srt(Path(p).read_text(encoding="utf-8-sig")); state["srt"] = p
-                    srt_var.set(Path(p).name + f"  ({len(state['cues'])} câu)")
-                    say(f"Đã đọc {len(state['cues'])} câu.")
-                except Exception as e: messagebox.showerror("SRT lỗi", str(e))
-            w.configure(command=pick)
-    # voice mặc định cho acc chưa có voice
-    _run, _plan = do_run, do_plan
-    def do_run2():
-        for a in state["accounts"]: a["voice"] = a.get("voice") or voice_var.get().strip()
-        _run()
-    for b in btns.winfo_children():
-        if isinstance(b, ttk.Button) and "Tạo âm thanh" in b.cget("text"): b.configure(command=do_run2)
+    ctk.CTkButton(left, text="+  Thêm tài khoản", fg_color=ACCENT, hover_color="#8b5cf6", height=38, corner_radius=10, command=lambda: add_account()).pack(fill="x", padx=18, pady=(12, 8))
+    r = ctk.CTkFrame(left, fg_color="transparent"); r.pack(fill="x", padx=18, pady=4)
+    key_entry = ctk.CTkEntry(r, placeholder_text="API key…", show="*"); key_entry.pack(side="left", fill="x", expand=True)
+    ctk.CTkButton(r, text="+ Thêm", fg_color=ACCENT, width=80, command=lambda: add_account(key_entry.get() or None)).pack(side="left", padx=(8, 0))
+    ctk.CTkButton(left, text="📄  Import keys.txt  (1 dòng 1 key)", fg_color="#232b4d", hover_color="#2c365c", height=38, corner_radius=10, command=import_keys).pack(fill="x", padx=18, pady=(8, 10))
+    ctk.CTkLabel(left, text="ℹ  Mỗi tài khoản cần 1 API key + 1 Voice ID riêng.\nDạng nâng cao: key|VoiceID", text_color=DIM, justify="left", font=ctk.CTkFont(size=11)).pack(anchor="w", padx=18)
+    ctk.CTkLabel(left, text="Voice ID của Acc 1:", anchor="w").pack(fill="x", padx=18, pady=(14, 4))
+    voice_entry = ctk.CTkEntry(left, placeholder_text="Nhập Voice ID…"); voice_entry.pack(fill="x", padx=18)
+
+    right = ctk.CTkFrame(cols, corner_radius=16, fg_color=CARD); right.pack(side="left", fill="both", expand=True)
+    ctk.CTkLabel(right, text="📄  FILE & CÀI ĐẶT", font=ctk.CTkFont(size=13, weight="bold")).pack(anchor="w", padx=18, pady=(16, 10))
+    r1 = ctk.CTkFrame(right, fg_color="transparent"); r1.pack(fill="x", padx=18, pady=4)
+    ctk.CTkLabel(r1, text="SRT:").pack(side="left")
+    srt_var = ctk.StringVar(value="Chưa chọn file"); ctk.CTkLabel(r1, textvariable=srt_var, text_color=DIM).pack(side="left", padx=10)
+    def pick():
+        p = filedialog.askopenfilename(filetypes=[("SRT", "*.srt")])
+        if not p: return
+        try:
+            state["cues"] = parse_srt(Path(p).read_text(encoding="utf-8-sig")); state["srt"] = p
+            srt_var.set(Path(p).name + f"  ({len(state['cues'])} câu)"); say(f"Đã đọc {len(state['cues'])} câu.")
+        except Exception as e: messagebox.showerror("SRT lỗi", str(e))
+    ctk.CTkButton(r1, text="📁  Chọn file…", fg_color="#232b4d", width=120, command=pick).pack(side="right")
+    r2 = ctk.CTkFrame(right, fg_color="transparent"); r2.pack(fill="x", padx=18, pady=(8, 12))
+    ctk.CTkLabel(r2, text="Model:").pack(side="left")
+    model_var = ctk.StringVar(value="eleven_multilingual_v2")
+    ctk.CTkOptionMenu(r2, variable=model_var, values=["eleven_multilingual_v2", "eleven_turbo_v2_5"], width=210).pack(side="left", padx=8)
+    ctk.CTkLabel(r2, text="Giữ an toàn:").pack(side="left", padx=(12, 0))
+    reserve_var = ctk.StringVar(value="200"); ctk.CTkEntry(r2, textvariable=reserve_var, width=60).pack(side="left", padx=6)
+    ctk.CTkLabel(r2, text="credit").pack(side="left")
+    auto_var = ctk.BooleanVar(value=True)
+    ctk.CTkCheckBox(r2, text="Tự ghép 1 MP3", variable=auto_var).pack(side="right")
+
+    plan_box = ctk.CTkTextbox(right, height=90, corner_radius=10, fg_color="#121830", font=ctk.CTkFont(family="Consolas", size=12))
+    plan_box.pack(fill="x", padx=18, pady=(0, 12)); plan_box.insert("1.0", 'ℹ  Chưa có kế hoạch. Chọn SRT rồi bấm "Lập kế hoạch phân chia".')
+    btns = ctk.CTkFrame(right, fg_color="transparent"); btns.pack(fill="x", padx=18)
+    def green(text, cmd): return ctk.CTkButton(btns, text=text, fg_color=GREEN, hover_color="#86efac", text_color="#0b120d", height=38, corner_radius=10, font=ctk.CTkFont(size=12, weight="bold"), command=cmd)
+    prog = ctk.CTkProgressBar(right, height=8, corner_radius=4, progress_color=GREEN); prog.pack(fill="x", padx=18, pady=(12, 8)); prog.set(0)
+    log = ctk.CTkTextbox(right, corner_radius=10, fg_color="#121830", font=ctk.CTkFont(family="Consolas", size=11))
+    log.pack(fill="both", expand=True, padx=18, pady=(4, 16)); log.insert("1.0", "🎵  Chưa có hoạt động nào\nCác thông báo xử lý sẽ hiện tại đây")
+
+    def say(t): root.after(0, lambda: (log.insert("end", t + "\n"), log.see("end")))
+    def parts_dir(): return BASE / "parts"
+    def save_part(i, cue, blob, a):
+        d = parts_dir(); d.mkdir(exist_ok=True)
+        (d / f"{i+1:03d}.mp3").write_bytes(blob)
+        (d / f"{i+1:03d}.json").write_text(json.dumps({"a": cue["a"], "z": cue["z"], "text": cue["text"], "voice": a["voice"], "model": model_var.get(), "hash": cue_hash(cue, a["voice"], model_var.get())}), encoding="utf-8")
+    def cached(i, cue, a):
+        d = parts_dir(); mp, js = d / f"{i+1:03d}.mp3", d / f"{i+1:03d}.json"
+        if mp.exists() and js.exists():
+            try: return json.loads(js.read_text(encoding="utf-8"))["hash"] == cue_hash(cue, a["voice"], model_var.get())
+            except Exception: return False
+        return False
+    def do_plan():
+        if not state["cues"]: return messagebox.showwarning("Thiếu file", "Chọn file SRT trước.")
+        if not state["accounts"]: return messagebox.showwarning("Thiếu tài khoản", "Thêm hoặc import key trước.")
+        def work():
+            try:
+                for a in state["accounts"]: fetch_remaining(a)
+                refresh_tree()
+                plan = plan_cues(state["cues"], state["accounts"], int(reserve_var.get() or 0), model_var.get())
+                lines = ["KẾ HOẠCH (ngắt theo từng câu, không ngắt giữa câu):"]
+                for ai, a in enumerate(state["accounts"]):
+                    part = [p for p in plan if p["ai"] == ai]
+                    lines.append(f"• {a.get('label') or f'Acc {ai+1}'}: câu {part[0]['i']+1 if part else '—'}→{part[-1]['i']+1 if part else '—'} ({len(part)} câu) • {sum(p['cost'] for p in part):,} credit" + ("  ⚠ VƯỢT NGÂN SÁCH!" if any(p['over'] for p in part) else ""))
+                root.after(0, lambda: (plan_box.delete("1.0", "end"), plan_box.insert("1.0", "\n".join(lines))))
+                say("Đã lập kế hoạch.")
+            except Exception as e: say("Lỗi plan: " + str(e))
+        threading.Thread(target=work, daemon=True).start()
+    def do_merge():
+        if not state["cues"]: return messagebox.showwarning("Thiếu file", "Chọn file SRT trước.")
+        def work():
+            try:
+                out = BASE / (Path(state["srt"]).stem + ".mp3"); merge(parts_dir(), state["cues"], out)
+                say(f"Đã ghép: {out}")
+                if sys.platform == "win32": os.startfile(out)
+            except Exception as e: say("Lỗi ghép: " + str(e))
+        threading.Thread(target=work, daemon=True).start()
+    def do_run():
+        if not state["cues"] or not state["accounts"]: return messagebox.showwarning("Thiếu", "Cần SRT + ít nhất 1 tài khoản.")
+        for a in state["accounts"]: a["voice"] = a.get("voice") or voice_entry.get().strip()
+        state["stop"] = False
+        def work():
+            ai = 0
+            try:
+                for i, cue in enumerate(state["cues"]):
+                    if state["stop"]: return say("Đã dừng. Parts đã xong vẫn giữ.")
+                    if ai < len(state["accounts"]) and cached(i, cue, state["accounts"][ai]):
+                        say(f"Câu {i+1}/{len(state['cues'])} — đã có trong parts, bỏ qua API."); continue
+                    while True:
+                        if ai >= len(state["accounts"]): raise RuntimeError(f"Hết tài khoản. Đã lưu {i} câu, chạy lại để tiếp tục.")
+                        try:
+                            blob = synth(state["accounts"][ai], cue, model_var.get()); save_part(i, cue, blob, state["accounts"][ai]); break
+                        except RuntimeError as e:
+                            if "402" in str(e) or "429" in str(e): ai += 1; say(f"Câu {i+1} hết quota, chuyển acc {ai+1}.")
+                            else: raise
+                    root.after(0, lambda v=(i + 1) / len(state["cues"]): prog.set(v))
+                    say(f"Câu {i+1}/{len(state['cues'])} xong (acc {ai+1}).")
+                say(f"Xong {len(state['cues'])} câu.")
+                if auto_var.get(): do_merge()
+            except Exception as e: say("Lỗi: " + str(e))
+        threading.Thread(target=work, daemon=True).start()
+    green("🗂  Lập kế hoạch phân chia", do_plan).pack(side="left", padx=(0, 8), expand=True, fill="x")
+    green("▶  Tạo âm thanh", do_run).pack(side="left", padx=(0, 8), expand=True, fill="x")
+    green("📚  Ghép MP3 từ parts", do_merge).pack(side="left", padx=(0, 8), expand=True, fill="x")
+    ctk.CTkButton(btns, text="⏹  Dừng", fg_color="#2a3348", width=90, height=38, corner_radius=10, command=lambda: state.__setitem__("stop", True)).pack(side="left")
     root.mainloop()
 
 if __name__ == "__main__":
