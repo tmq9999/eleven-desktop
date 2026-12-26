@@ -1,0 +1,3 @@
+Eleven Desktop. Cần Python 3.10+ (tích tkinter khi cài).
+Double-click MO-TOOL.bat. Import keys.txt, chọn SRT, Lập kế hoạch, Tạo âm thanh.
+parts/ lưu từng câu để resume. Ghép MP3 từ parts không tốn credit.
