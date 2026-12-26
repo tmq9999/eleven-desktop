@@ -74,7 +74,7 @@ def api(key, path, body=None):
     except urllib.error.HTTPError as e:
         try: msg = json.loads(e.read()).get("detail", {}).get("message", "")
         except Exception: msg = ""
-        raise RuntimeError(f"HTTP {e.code} {msg}".strip())
+        raise RuntimeError(f"HTTP {e.code} {path}: {msg}".strip())
 
 def fetch_remaining(a):
     try:
@@ -255,8 +255,13 @@ def main():
         if not state["accounts"]: return messagebox.showwarning("Thiếu tài khoản", "Thêm hoặc import key trước.")
         def work():
             try:
-                for a in state["accounts"]: fetch_remaining(a)
-                root.after(0, refresh_tree)
+                for a in state["accounts"]:
+                    fetch_remaining(a)
+                    try:
+                        api(a["key"], f"v1/voices/{a['voice']}")  # 404 = Voice ID sai acc
+                    except RuntimeError as e:
+                        if "404" in str(e): say(f"⚠ {a.get('label')}: Voice ID {a['voice']} không thuộc tài khoản này!")
+                        else: raise
                 plan = plan_cues(state["cues"], state["accounts"], int(reserve_var.get() or 0), model_var.get())
                 lines = ["KẾ HOẠCH (ngắt theo từng câu, không ngắt giữa câu):"]
                 for ai, a in enumerate(state["accounts"]):
