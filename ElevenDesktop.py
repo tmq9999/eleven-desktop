@@ -77,8 +77,14 @@ def api(key, path, body=None):
         raise RuntimeError(f"HTTP {e.code} {msg}".strip())
 
 def fetch_remaining(a):
-    j = api(a["key"], "v1/user/subscription")
-    a["remaining"] = max(0, j["character_limit"] - j["character_count"])
+    try:
+        j = api(a["key"], "v1/user/subscription")
+        a["remaining"] = max(0, j["character_limit"] - j["character_count"])
+    except RuntimeError as e:
+        if "401" in str(e) or "user_read" in str(e):
+            a["remaining"] = 10000  # key thiếu quyền user_read: tạm tính gói Free
+        else:
+            raise
     return a
 
 def synth(a, cue, model):
